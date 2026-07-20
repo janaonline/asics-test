@@ -31,7 +31,7 @@ If a city page returns 404, do NOT delete it from cities.md. Instead:
 | launchd plist | `.claude/scripts/org.asics.aqi-fetch.plist` |
 | City list | `.claude/scripts/cities.md` |
 | Data output | `.claude/scripts/data/aqi/<state>/<city>.json` (mirrored to `data/aqi/`) |
-| Google Sheet | https://docs.google.com/spreadsheets/d/1ptt1Lye__zLQQB-3_wAASvMsaoJsXYAmWLsws078DtQ/edit |
+| Google Sheet | https://docs.google.com/spreadsheets/d/12ACHhm1YvH9zZizVANrI9pARGWIa6TH-9FO7_ziavNs/edit?usp=sharing&ouid=102956209339329867119&rtpof=true&sd=true |
 
 ## First-time launchd setup
 

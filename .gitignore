@@ -11,3 +11,6 @@
 data/*
 *.docx
 .claude/scripts/generate_rti_application.js
+# Local credentials / secrets - never commit
+keys/
+*.json

@@ -5,7 +5,7 @@ from pathlib import Path
 from google.oauth2.service_account import Credentials
 from googleapiclient.discovery import build
 
-SHEET_ID = "1ptt1Lye__zLQQB-3_wAASvMsaoJsXYAmWLsws078DtQ"
+SHEET_ID = "12ACHhm1YvH9zZizVANrI9pARGWIa6TH-9FO7_ziavNs"
 SCRIPT_DIR = Path(__file__).parent
 KEY_FILE = SCRIPT_DIR / "keys" / "sheets-key.json"
 OUT_FILE = SCRIPT_DIR / "tab_structures.json"

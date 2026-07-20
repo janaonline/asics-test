@@ -11,7 +11,7 @@ Runs via the same launchd trigger as /run-aqi — touch `.run_trigger`, poll `.r
 
 ## Sheet details
 
-Sheet: https://docs.google.com/spreadsheets/d/1ptt1Lye__zLQQB-3_wAASvMsaoJsXYAmWLsws078DtQ/edit
+Sheet: https://docs.google.com/spreadsheets/d/12ACHhm1YvH9zZizVANrI9pARGWIa6TH-9FO7_ziavNs/edit?usp=sharing&ouid=102956209339329867119&rtpof=true&sd=true
 Service account key: `~/keys/sheets-key.json` (already shared as Editor on the sheet)
 Script: `.claude/scripts/refresh_sheets.py`
 

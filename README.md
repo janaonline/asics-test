@@ -23,7 +23,7 @@ All three are driven by Claude Code slash commands and skills — no separate CL
 ### 1. Claude Code
 Install Claude Code and open this folder as your project. The `.claude/` directory already has all commands and skills wired up.
 
-### 2. One-time launchd setup (macOS)
+### 2a. One-time launchd setup (macOS)
 
 The AQI and MOSPI pipelines use macOS `launchd` to run Python scripts (Claude's sandbox blocks outbound network calls). Run these once in Terminal:
 
@@ -44,13 +44,136 @@ To verify:
 launchctl list | grep asics
 ```
 
+### 2b. Windows equivalent (manual run — no launchd)
+
+`launchd` is macOS-only, and there's no direct file-watching equivalent in
+Windows Task Scheduler. The whole point of the trigger → launchd → script
+relay is just to run the fetch somewhere with real network access, outside
+Claude's sandboxed environment — on Windows, you do that one step yourself
+instead of automating it. `run_aqi.sh` / `run_mospi.sh` and both `.plist`
+files stay macOS-only and untouched; this path just runs their contents by
+hand.
+
+One-time setup — install the packages the Sheets push needs (`run_aqi.sh`
+does this automatically on Mac; on Windows you do it once yourself):
+```powershell
+pip install google-auth google-api-python-client
+(or)
+.\.venv\Scripts\python.exe -m pip install google-auth google-api-python-client
+```
+
+Then, each time Claude runs `/run-aqi`, `/refresh-sheets`, or `/run-mospi`
+(i.e. it touches a trigger file and starts polling for a done file), open a
+terminal in `.claude/scripts/` and run the same commands the shell wrapper
+would have run:
+
+```powershell
+# AQI — run refresh_sheets.py only if get_token_parse_aqi.py succeeds
+python get_token_parse_aqi.py
+python refresh_sheets.py
+
+# MOSPI
+python fetch_mospi_data.py
+```
+
+Then write the exit code into the matching done file yourself, so Claude's
+poll loop (which waits for the done file's timestamp to be newer than the
+trigger's) picks it up:
+
+```powershell
+Set-Content .run_done 0      # after the AQI commands succeed
+Set-Content .mospi_done 0    # after the MOSPI command succeeds
+```
+
+Use a non-zero value instead of `0` if a command failed. Appending your
+terminal output to `run.log` is optional — it only affects the summary
+Claude shows you, not whether the pipeline works.
+
 ### 3. Google Sheets access
-The service account key must be at `~/keys/sheets-key.json` and already have Editor access on the [AQI Google Sheet](https://docs.google.com/spreadsheets/d/1ptt1Lye__zLQQB-3_wAASvMsaoJsXYAmWLsws078DtQ/edit).
+The service account key must be at `~/keys/sheets-key.json` and already have Editor access on the [AQI Google Sheet](https://docs.google.com/spreadsheets/d/12ACHhm1YvH9zZizVANrI9pARGWIa6TH-9FO7_ziavNs/edit?usp=sharing&ouid=102956209339329867119&rtpof=true&sd=true).
 
 ### 4. Node.js (for RTI)
 ```bash
 npm install -g docx
 ```
+
+---
+
+## Quick Start: Step-by-Step Walkthroughs
+
+New to this project? Complete **Prerequisites (1–4) above first** — these walkthroughs
+assume `launchd` is already loaded and the Sheets key is in place. "Vertical" below means
+a data pipeline: **AQI** (per-city air quality) or **MOSPI** (national environmental
+indicators, not tied to any city). Type each command into Claude Code, one at a time,
+and wait for it to finish before typing the next.
+
+### Scenario A — One city, one vertical
+
+**If your vertical is AQI** (e.g. just Mysuru):
+
+1. Check if the city is already tracked — look at "Cities currently tracked" above, or
+   run `/check-cities`.
+2. If it isn't tracked yet, add it:
+   ```
+   /add-city india/karnataka/mysuru
+   ```
+3. Fetch AQI data for just that one city:
+   ```
+   /run-aqi india/karnataka/mysuru
+   ```
+4. Claude will print a summary and a link to the Google Sheet when done. Check
+   `data/aqi/karnataka/mysuru.json` locally, or the `City Summary` / `Dashboard` tabs
+   in the Sheet, to confirm.
+
+**If your vertical is MOSPI:** MOSPI has no city concept — it always fetches every
+national indicator in one run, so there's nothing city-specific to select. Just run:
+```
+/run-mospi
+```
+Check the new files under `data/mospi/` when it finishes.
+
+### Scenario B — Multiple cities, one vertical
+
+**If your vertical is AQI** (all cities you care about):
+
+1. Add every city you want tracked (repeat for each new one):
+   ```
+   /add-city india/karnataka/mysuru
+   /add-city india/maharashtra/nagpur
+   ```
+2. Run AQI for **all** tracked cities in one go (no slug argument):
+   ```
+   /run-aqi
+   ```
+3. Claude reports cities fetched, any it auto-fixed (404 corrections), any it skipped,
+   and a link to the Sheet. Check the `Dashboard`, `Daily Data`, and `Annual Trends`
+   tabs — they cover every tracked city at once.
+
+**If your vertical is MOSPI:** "multiple cities" doesn't apply — a single
+```
+/run-mospi
+```
+already covers the whole country in one run; there's no per-city variant to repeat.
+
+### Scenario C — Multiple cities, multiple verticals (AQI + MOSPI together)
+
+1. Make sure `cities.md` has every city you want (add any missing ones with
+   `/add-city`, as in Scenario B).
+2. Run the AQI pipeline for all cities:
+   ```
+   /run-aqi
+   ```
+3. Run the MOSPI pipeline (independent of city list — always national):
+   ```
+   /run-mospi
+   ```
+4. Verify each vertical separately — they don't share output:
+   - **AQI**: `data/aqi/<state>/<city>.json` per city, plus the Google Sheet tabs
+     (`Dashboard`, `City Summary`, `Monthly Data`, `Daily Data`, `Annual Trends`, etc.).
+   - **MOSPI**: `data/mospi/<indicator>.json`, one file per indicator. MOSPI data is
+     **not** pushed to the Google Sheet — it stays as local JSON only.
+5. If you only need to re-push AQI data you already fetched (no need to re-run the
+   fetch), use `/refresh-sheets` instead of `/run-aqi` — it's faster.
 
 ---
 
@@ -93,7 +216,7 @@ What happens:
 4. Handles 404s gracefully — tries common slug corrections before flagging to you
 5. Prints a summary and a link to the sheet
 
-Data is saved to `.claude/scripts/data/aqi/<state>/<city>.json` and mirrored to `data/aqi/`.
+Data is saved to `data/aqi/<state>/<city>.json` at the project root.
 
 ---
 
@@ -247,7 +370,8 @@ This indirection (trigger file → launchd → script) exists because Claude's s
 │   ├── get_token_parse_aqi.py       # AQI fetch script
 │   ├── fetch_mospi_data.py          # MOSPI fetch script
 │   ├── refresh_sheets.py            # Google Sheets push
-│   ├── generate_rti_application.js  # RTI .docx generator
+│   ├── read_tabs.py                 # Diagnostic: dumps existing sheet tabs to JSON
+│   ├── rti_generator_template.js    # RTI .docx template (copy + edit per request)
 │   ├── org.asics.aqi-fetch.plist    # launchd job (AQI)
 │   ├── org.asics.mospi-fetch.plist  # launchd job (MOSPI)
 │   ├── .run_trigger / .run_done     # AQI pipeline signals
@@ -256,8 +380,8 @@ This indirection (trigger file → launchd → script) exists because Claude's s
 └── assets/
     └── rti_template.md              # RTI document boilerplate
 
-data/
-├── aqi/               # Daily AQI JSON per city
+data/                  # Generated locally, gitignored — not part of the repo
+├── aqi/               # Daily AQI JSON per city (data/aqi/<state>/<city>.json)
 └── mospi/             # One JSON per MOSPI indicator
 ```
 
